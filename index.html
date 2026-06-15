@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitkub Transaction Analyzer (Ultimate 5-Charts Edition)</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <header
+            class="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-800 pb-5 gap-4">
+            <div>
+                <h1
+                    class="text-3xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">
+                    📊 Bitkub Transaction Analyzer
+                </h1>
+                <p class="text-slate-400 text-sm mt-1">แดชบอร์ดวิเคราะห์พอร์ต ต้นทุนเฉลี่ย วินัยการลงทุน
+                    และจิตวิทยาพฤติกรรมการเทรดขั้นสูง</p>
+            </div>
+            <div id="statusBadge"
+                class="bg-slate-800 text-slate-400 text-xs font-semibold px-4 py-2 rounded-full border border-slate-700/60">
+                ⚪ รอการอัปโหลดไฟล์...
+            </div>
+        </header>
+
+        <div id="dropZone"
+            class="mb-8 border-2 border-dashed border-slate-700 hover:border-emerald-500 bg-slate-800/30 hover:bg-slate-800/60 transition-all rounded-2xl p-10 text-center cursor-pointer group">
+            <input type="file" id="fileInput" accept=".csv" class="hidden">
+            <div class="flex flex-col items-center justify-center space-y-3">
+                <div
+                    class="p-4 bg-slate-800 rounded-full text-slate-400 group-hover:text-emerald-400 group-hover:scale-110 transition-transform shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                    </svg>
+                </div>
+                <p class="text-base font-medium text-slate-300">ลากไฟล์ <span
+                        class="text-emerald-400 font-bold">.csv</span> มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</p>
+            </div>
+        </div>
+
+        <div id="dashboard" class="block space-y-8">
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">เงินลงทุนสะสมรวม (Net Invested)
+                    </p>
+                    <p id="totalAmount" class="text-2xl font-black text-white mt-2">0.00 <span
+                            class="text-xs font-normal text-slate-400">THB</span></p>
+                </div>
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">เนื้อเหรียญสะสมรวม (Total BTC
+                        Received)</p>
+                    <p id="totalBtc" class="text-2xl font-black text-emerald-400 mt-2">0.00000000 <span
+                            class="text-xs font-normal text-slate-400">BTC</span></p>
+                </div>
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">ต้นทุนซื้อเฉลี่ยปัจจุบัน
+                        (Current Avg Price)</p>
+                    <p id="avgRate" class="text-2xl font-black text-amber-400 mt-2">0.00 <span
+                            class="text-xs font-normal text-slate-400">THB</span></p>
+                </div>
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">ราคาจุดคุ้มทุนยกพอร์ต
+                        (Breakeven Price)</p>
+                    <p id="breakevenPrice" class="text-2xl font-black text-sky-400 mt-2">0.00 <span
+                            class="text-xs font-normal text-slate-400">THB</span></p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl lg:col-span-2">
+                    <h3 class="text-sm font-bold text-slate-300 mb-4 uppercase tracking-wider">📈 กราฟราคาซื้อจริง
+                        เทียบต้นทุนเฉลี่ย และจุดคุ้มทุนสะสม (Breakeven Timeline)</h3>
+                    <div class="h-80">
+                        <canvas id="rateChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <h3 class="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">📊
+                        ยอดเงินลงทุนรวมแบ่งตามระดับราคาซื้อ</h3>
+                    <p class="text-xs text-slate-400 mb-4">(จัดกลุ่มช่วงละ 50,000 THB เรียงจากราคาสูงไปต่ำ)</p>
+                    <div class="h-80 flex justify-center items-center">
+                        <canvas id="volumeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl lg:col-span-2">
+                    <h3 class="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">📅
+                        กราฟตรวจสอบวินัยความสม่ำเสมอในการลงทุน (DCA Consistency Timeline)</h3>
+                    <p class="text-xs text-slate-400 mb-4">(แสดงจำนวนเงินที่ใส่ในแต่ละไม้ตามวันที่จริง
+                        เพื่อเช็คระยะห่างและความสม่ำเสมอ)</p>
+                    <div class="h-72">
+                        <canvas id="dcaConsistencyChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <h3 class="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">🍕
+                        สัดส่วนการกระจายเงินลงทุนแยกตามไตรมาส (Quarterly Allocation)</h3>
+                    <p class="text-xs text-slate-400 mb-4">(วิเคราะห์ว่าเงินส่วนใหญ่ไปจมอยู่ที่ไตรมาสไหนของปี)</p>
+                    <div class="h-72 flex justify-center items-center">
+                        <canvas id="quarterDonutChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <h3 class="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">🕸️ วงล้อวิเคราะห์วันซื้อ
+                        (Day of Week Behavior)</h3>
+                    <p class="text-xs text-slate-400 mb-4">(วัดสัดส่วนจำนวนครั้งการเข้าซื้อแยกรายวัน จันทร์ - อาทิตย์)
+                    </p>
+                    <div class="h-72 flex justify-center items-center">
+                        <canvas id="dayRadarChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700/70 shadow-xl">
+                    <h3 class="text-sm font-bold text-slate-300 mb-1 uppercase tracking-wider">🕸️
+                        วงล้อวิเคราะห์ช่วงเวลา (Time of Day Behavior)</h3>
+                    <p class="text-xs text-slate-400 mb-4">(เช้า 06-12 น. | บ่าย 12-18 น. | เย็น 18-24 น. | ดึก 00-06
+                        น.)</p>
+                    <div class="h-72 flex justify-center items-center">
+                        <canvas id="timeRadarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-800 rounded-2xl border border-slate-700/70 shadow-xl overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-700 bg-slate-800/40 flex justify-between items-center">
+                    <h3 class="text-sm font-bold text-slate-300 uppercase tracking-wider">📋
+                        รายการประวัติธุรกรรมแบบละเอียด</h3>
+                    <span id="orderCount"
+                        class="text-xs bg-slate-700 text-slate-300 px-3 py-1 rounded-full font-semibold">0 รายการ</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr
+                                class="bg-slate-900/60 text-slate-400 text-xs uppercase font-bold border-b border-slate-700">
+                                <th class="p-4">วันที่ - เวลา</th>
+                                <th class="p-4">ประเภท (Side)</th>
+                                <th class="p-4 text-right">ราคาซื้อ (Rate)</th>
+                                <th class="p-4 text-right">เงินลงทุน (Amount)</th>
+                                <th class="p-4 text-right">ค่าธรรมเนียม (Fee)</th>
+                                <th class="p-4 text-right text-emerald-400">เหรียญที่ได้รับ (BTC)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="text-sm divide-y divide-slate-700/40 text-slate-300">
+                            <tr>
+                                <td colspan="6" class="p-8 text-center text-slate-500">กรุณาลากไฟล์ CSV
+                                    มาวางเพื่อเริ่มต้นประมวลผล</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const statusBadge = document.getElementById('statusBadge');
+
+        // ประกาศตัวแปรเก็บอินสแตนซ์ของกราฟทั้งหมดเพื่อป้องกันการพล็อตซ้อน
+        let rateChartInstance = null;
+        let volumeChartInstance = null;
+        let dcaChartInstance = null;
+        let quarterChartInstance = null;
+        let dayRadarInstance = null;
+        let timeRadarInstance = null;
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-emerald-500', 'bg-slate-800/60'); });
+        dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-emerald-500', 'bg-slate-800/60'); });
+        dropZone.addEventListener('drop', (e) => { e.preventDefault(); dropZone.classList.remove('border-emerald-500', 'bg-slate-800/60'); const file = e.dataTransfer.files[0]; if (file) handleFile(file); });
+        fileInput.addEventListener('change', (e) => { const file = e.target.files[0]; if (file) handleFile(file); });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = function (e) { processCSV(e.target.result, file.name); };
+            reader.readAsText(file);
+        }
+
+        function superSafeCSVParser(text) {
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+            if (lines.length === 0) return [];
+
+            const headers = lines[0].split(',').map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+            const records = [];
+
+            const idxDate = headers.indexOf('date');
+            const idxSide = headers.indexOf('side');
+            const idxRate = headers.indexOf('rate');
+            const idxAmount = headers.indexOf('amount');
+            const idxFee = headers.indexOf('fee');
+
+            for (let i = 1; i < lines.length; i++) {
+                const row = lines[i];
+                let cells = [];
+                let insideQuote = false;
+                let currentCell = '';
+
+                for (let j = 0; j < row.length; j++) {
+                    const char = row[j];
+                    if (char === '"') insideQuote = !insideQuote;
+                    else if (char === ',' && !insideQuote) {
+                        cells.push(currentCell.replace(/^"|"$/g, '').trim());
+                        currentCell = '';
+                    } else {
+                        currentCell += char;
+                    }
+                }
+                cells.push(currentCell.replace(/^"|"$/g, '').trim());
+
+                if (cells.length >= headers.length) {
+                    records.push({
+                        date: idxDate !== -1 ? cells[idxDate] : '-',
+                        side: idxSide !== -1 ? cells[idxSide] : 'BUY',
+                        rate: idxRate !== -1 ? parseFloat(cells[idxRate]) : 0,
+                        amount: idxAmount !== -1 ? parseFloat(cells[idxAmount]) : 0,
+                        fee: idxFee !== -1 ? parseFloat(cells[idxFee]) : 0
+                    });
+                }
+            }
+            return records;
+        }
+
+        function processCSV(csvText, filename) {
+            try {
+                const validRecords = superSafeCSVParser(csvText).filter(r => r.rate > 0 && r.amount > 0);
+
+                if (validRecords.length === 0) {
+                    alert('❌ ไฟล์นี้ไม่มีข้อมูลธุรกรรมหรือคอลัมน์จับคู่ไม่ตรงโปรดเช็คไฟล์ CSV');
+                    return;
+                }
+
+                validRecords.forEach(r => {
+                    r.btc = (r.amount - r.fee) / r.rate;
+                });
+
+                const chronologicalRecords = [...validRecords].reverse();
+
+                let runningAmount = 0;
+                let runningFee = 0;
+                let runningBtc = 0;
+
+                // คำนวณ Moving Average และ Breakeven สะสมรายไม้ (บวกค่าธรรมเนียมขาออกล่วงหน้า 0.25%)
+                chronologicalRecords.forEach(r => {
+                    runningAmount += r.amount;
+                    runningFee += r.fee;
+                    runningBtc += r.btc;
+                    r.movingAvgRate = runningBtc > 0 ? ((runningAmount - runningFee) / runningBtc) : 0;
+                    // จุดคุ้มทุนจริงเมื่อรวมค่าฟีขาขายออกล่วงหน้าของ Bitkub (0.25%)
+                    r.breakevenRate = r.movingAvgRate / 0.9975;
+                });
+
+                let totalAmount = 0;
+                let totalFee = 0;
+                let totalBtc = 0;
+
+                const dayCounts = { 'จันทร์': 0, 'อังคาร': 0, 'พุธ': 0, 'พฤหัสฯ': 0, 'ศุกร์': 0, 'เสาร์': 0, 'อาทิตย์': 0 };
+                const timeCounts = { 'ดึก (00:00-06:00)': 0, 'เช้า (06:00-12:00)': 0, 'บ่าย (12:00-18:00)': 0, 'เย็น (18:00-00:00)': 0 };
+                const quarterAmounts = { 'Q1': 0, 'Q2': 0, 'Q3': 0, 'Q4': 0 };
+                const daysMap = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์'];
+
+                validRecords.forEach(r => {
+                    totalAmount += r.amount;
+                    totalFee += r.fee;
+                    totalBtc += r.btc;
+
+                    if (r.date && r.date !== '-') {
+                        const parsedDate = new Date(r.date.replace(/-/g, '/'));
+                        if (!isNaN(parsedDate.getTime())) {
+                            // 1. แยกวันในสัปดาห์
+                            dayCounts[daysMap[parsedDate.getDay()]]++;
+
+                            // 2. แยกช่วงเวลา
+                            const hour = parsedDate.getHours();
+                            if (hour >= 0 && hour < 6) timeCounts['ดึก (00:00-06:00)']++;
+                            else if (hour >= 6 && hour < 12) timeCounts['เช้า (06:00-12:00)']++;
+                            else if (hour >= 12 && hour < 18) timeCounts['บ่าย (12:00-18:00)']++;
+                            else timeCounts['เย็น (18:00-00:00)']++;
+
+                            // 3. แยกไตรมาสเพื่อดูการจมของทุน
+                            const month = parsedDate.getMonth();
+                            if (month >= 0 && month <= 2) quarterAmounts['Q1'] += r.amount;
+                            else if (month >= 3 && month <= 5) quarterAmounts['Q2'] += r.amount;
+                            else if (month >= 6 && month <= 8) quarterAmounts['Q3'] += r.amount;
+                            else quarterAmounts['Q4'] += r.amount;
+                        }
+                    }
+                });
+
+                const avgRate = totalBtc > 0 ? ((totalAmount - totalFee) / totalBtc) : 0;
+                const finalBreakeven = avgRate / 0.9975;
+
+                // อัปเดตข้อมูลบนเมทริกซ์การ์ด
+                document.getElementById('totalAmount').innerHTML = totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 }) + ' <span class="text-xs font-normal text-slate-400">THB</span>';
+                document.getElementById('totalBtc').innerHTML = totalBtc.toFixed(8) + ' <span class="text-xs font-normal text-slate-400">BTC</span>';
+                document.getElementById('avgRate').innerHTML = avgRate.toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' <span class="text-xs font-normal text-slate-400">THB</span>';
+                document.getElementById('breakevenPrice').innerHTML = finalBreakeven.toLocaleString('th-TH', { maximumFractionDigits: 2 }) + ' <span class="text-xs font-normal text-slate-400">THB</span>';
+                document.getElementById('orderCount').innerText = `${validRecords.length} รายการ`;
+
+                // อัปเดตตารางประวัติธุรกรรม
+                const tableBody = document.getElementById('tableBody');
+                tableBody.innerHTML = '';
+                validRecords.forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-700/20 transition-colors border-b border-slate-800/60";
+                    tr.innerHTML = `
+                        <td class="p-4 font-mono text-xs text-slate-400">${r.date}</td>
+                        <td class="p-4"><span class="px-2.5 py-1 text-xs font-bold rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">BUY</span></td>
+                        <td class="p-4 text-right font-semibold text-amber-400 font-mono">${r.rate.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+                        <td class="p-4 text-right font-semibold text-white font-mono">${r.amount.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+                        <td class="p-4 text-right text-rose-400 font-mono">${r.fee.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+                        <td class="p-4 text-right font-bold text-emerald-400 font-mono">${r.btc.toFixed(8)}</td>
+                    `;
+                    tableBody.appendChild(tr);
+                });
+
+                // ตรรกะจัดกลุ่มช่วงราคากล่องละ 50,000 บาท
+                const priceGroups = {};
+                validRecords.forEach(r => {
+                    const binSize = 50000;
+                    const binLower = Math.floor(r.rate / binSize) * binSize;
+                    const binUpper = binLower + binSize;
+                    const formatLabel = (val) => (val / 1000000).toFixed(2) + 'M';
+                    const groupLabel = `${formatLabel(binLower)} - ${formatLabel(binUpper)}`;
+
+                    if (!priceGroups[groupLabel]) priceGroups[groupLabel] = { amount: 0, sortKey: binLower };
+                    priceGroups[groupLabel].amount += r.amount;
+                });
+                const sortedPriceEntries = Object.entries(priceGroups).sort((a, b) => b[1].sortKey - a[1].sortKey);
+
+                // เคลียร์กราฟเก่าทั้งหมดออกไปก่อนสร้างใหม่เพื่อไม่ให้หน้าจอเอ๋อ
+                if (rateChartInstance) rateChartInstance.destroy();
+                if (volumeChartInstance) volumeChartInstance.destroy();
+                if (dcaChartInstance) dcaChartInstance.destroy();
+                if (quarterChartInstance) quarterChartInstance.destroy();
+                if (dayRadarInstance) dayRadarInstance.destroy();
+                if (timeRadarInstance) timeRadarInstance.destroy();
+
+                const labelsTimeline = chronologicalRecords.map(r => r.date.split(' ')[1] || r.date.split(' ')[0]);
+                const pureDates = chronologicalRecords.map(r => r.date.split(' ')[0]);
+
+                // 1. กราฟเส้นคู่ประวัติราคาและการถัวเฉลี่ยพอร์ต + จุดคุ้มทุนสะสมล่วงหน้า
+                rateChartInstance = new Chart(document.getElementById('rateChart'), {
+                    type: 'line',
+                    data: {
+                        labels: labelsTimeline,
+                        datasets: [
+                            { label: 'ราคาที่เข้าซื้อจริง (Rate)', data: chronologicalRecords.map(r => r.rate), borderColor: '#fbbf24', backgroundColor: 'rgba(251, 191, 36, 0.02)', borderWidth: 2, fill: false, tension: 0.1, pointRadius: 2 },
+                            { label: 'ต้นทุนเฉลี่ย (Moving Avg)', data: chronologicalRecords.map(r => r.movingAvgRate), borderColor: '#34d399', borderDash: [4, 4], backgroundColor: 'transparent', borderWidth: 1.5, fill: false, tension: 0.1, pointRadius: 0 },
+                            { label: 'จุดคุ้มทุนหลังหักค่าฟี (Breakeven)', data: chronologicalRecords.map(r => r.breakevenRate), borderColor: '#38bdf8', borderDash: [2, 2], backgroundColor: 'transparent', borderWidth: 1.5, fill: false, tension: 0.1, pointRadius: 0 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: true, labels: { color: '#94a3b8', font: { size: 10 } } } },
+                        scales: { x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 9 } } }, y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#64748b' } } }
+                    }
+                });
+
+                // 2. กราฟแท่งระดับเงินลงทุนแบ่งตามระดับราคาซื้อ
+                volumeChartInstance = new Chart(document.getElementById('volumeChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: sortedPriceEntries.map(e => e[0]),
+                        datasets: [{ label: 'เงินลงทุนรวม (THB)', data: sortedPriceEntries.map(e => e[1].amount), backgroundColor: 'rgba(56, 189, 248, 0.8)', hoverBackgroundColor: '#38bdf8', borderRadius: 4 }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 9 }, maxRotation: 45, minRotation: 45 } }, y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8', callback: v => v.toLocaleString() } } }
+                    }
+                });
+
+                // 3. กราฟเช็คความสม่ำเสมอวินัยการลงทุน (DCA Consistency Timeline)
+                dcaChartInstance = new Chart(document.getElementById('dcaConsistencyChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: pureDates,
+                        datasets: [{ label: 'ยอดเงินลงทุนแต่ละไม้ (THB)', data: chronologicalRecords.map(r => r.amount), backgroundColor: '#10b981', hoverBackgroundColor: '#34d399', borderRadius: 2 }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: { x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 9 }, maxRotation: 45, minRotation: 45 } }, y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#64748b' } } }
+                    }
+                });
+
+                // 4. แผนภูมิวงกลมกระจายสัดส่วนทุนจมรายไตรมาส (Quarterly Donut Chart)
+                quarterChartInstance = new Chart(document.getElementById('quarterDonutChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['ไตรมาส 1 (ม.ค.-มี.ค.)', 'ไตรมาส 2 (เม.ย.-มิ.ย.)', 'ไตรมาส 3 (ก.ค.-ก.ย.)', 'ไตรมาส 4 (ต.ค.-ธ.ค.)'],
+                        datasets: [{
+                            data: [quarterAmounts['Q1'], quarterAmounts['Q2'], quarterAmounts['Q3'], quarterAmounts['Q4']],
+                            backgroundColor: ['#38bdf8', '#fbbf24', '#f43f5e', '#a78bfa'],
+                            borderWidth: 2,
+                            borderColor: '#1e293b'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: true, position: 'right', labels: { color: '#94a3b8', font: { size: 11 } } } },
+                        cutout: '65%'
+                    }
+                });
+
+                // ตัวเลือกสไตล์สำหรับกราฟเรดาร์คู่พฤติกรรม
+                const radarOptions = {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { r: { grid: { color: 'rgba(255, 255, 255, 0.07)' }, angleLines: { color: 'rgba(255, 255, 255, 0.12)' }, pointLabels: { color: '#94a3b8', font: { size: 11, fontStyle: 'bold' } }, ticks: { display: false } } }
+                };
+
+                // 5. วงล้อวันในสัปดาห์
+                dayRadarInstance = new Chart(document.getElementById('dayRadarChart'), {
+                    type: 'radar',
+                    data: {
+                        labels: ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์', 'อาทิตย์'],
+                        datasets: [{ data: ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์', 'อาทิตย์'].map(d => dayCounts[d]), borderColor: '#a78bfa', backgroundColor: 'rgba(167, 139, 250, 0.15)', borderWidth: 2, pointBackgroundColor: '#c084fc' }]
+                    },
+                    options: radarOptions
+                });
+
+                // 6. วงล้อช่วงเวลาของวัน
+                timeRadarInstance = new Chart(document.getElementById('timeRadarChart'), {
+                    type: 'radar',
+                    data: {
+                        labels: Object.keys(timeCounts),
+                        datasets: [{ data: Object.values(timeCounts), borderColor: '#f43f5e', backgroundColor: 'rgba(244, 63, 94, 0.12)', borderWidth: 2, pointBackgroundColor: '#fb7185' }]
+                    },
+                    options: radarOptions
+                });
+
+                statusBadge.className = "bg-emerald-500/10 text-emerald-400 text-xs font-semibold px-4 py-2 rounded-full border border-emerald-500/20 shadow-sm";
+                statusBadge.innerText = `🟢 ประมวลผลสำเร็จ: ${filename}`;
+
+            } catch (err) {
+                alert('❌ เกิดข้อผิดพลาดทางเทคนิคในการประมวลผลข้อมูล');
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+
+</html>
